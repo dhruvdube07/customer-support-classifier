@@ -467,4 +467,10 @@ with gr.Blocks(title="Customer Support Ticket Classifier") as demo:
 
 
 if __name__ == "__main__":
-    demo.launch(share=True, theme=gr.themes.Soft())
+    is_hosted = bool(os.getenv("RENDER") or os.getenv("SPACE_ID"))
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=int(os.getenv("PORT", "7860")),
+        share=not is_hosted,
+        theme=gr.themes.Soft(),
+    )
