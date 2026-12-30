@@ -1,0 +1,9 @@
+langchain
+langchain-google-genai
+langchain-core
+pydantic
+gradio
+langfuse
+redis
+python-dotenv
+pandas

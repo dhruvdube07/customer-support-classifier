@@ -1,0 +1,108 @@
+ticket_id,channel,category,priority,routing_queue,root_issue,human_review,response_draft,guardrail_status,cache_hit,cache_source,latency_sec
+TCK-001,email,Billing,High,Billing Support,Customer was charged twice for their subscription.,False,"Hello,
+
+Thank you for reaching out to billing support. 
+
+I understand you are concerned about being charged twice for your subscription. I have forwarded the details of this double charge to our billing team, and they are currently reviewing the transaction. 
+
+We will follow up with you by email as soon as the review is complete and we have an update on the status of the charge. 
+
+Best regards,
+
+Billing Support Team",safe,False,Miss,11.804
+TCK-002,chat,Account,Low,Account Support,Customer needs assistance with resetting their password.,False,"Hello,
+
+Thank you for reaching out to customer support. I would be happy to help you reset your password. 
+
+To get started, please follow these steps:
+
+1. Go to our login page and click on the ""Forgot Password"" link.
+2. Enter the email address associated with your account.
+3. Check your inbox for an email containing a secure password reset link (be sure to check your spam or junk folder if you don't see it within a few minutes).
+4. Click the link and follow the prompts to create a new password.
+
+If you do not receive the email or continue to have trouble accessing your account, please let us know and we will be happy to assist you further. 
+
+Best regards,
+
+Customer Support Team",safe,False,Miss,2.859
+TCK-003,email,General,Low,General Support,The user reported that something is wrong without specifying details.,False,"Hello,
+
+Thank you for reaching out to us. 
+
+I understand that you are experiencing an issue, but we need a little more information to help you get this resolved. Could you please provide a few more details about what is happening? 
+
+If you are seeing an error message, or if you can describe the steps that led up to the problem, that would be very helpful. 
+
+Once we have a bit more context, we will be happy to look into this for you right away.",safe,False,Miss,3.168
+TCK-004,email,Technical,Critical,Escalation Team,"The user reported that the device overheated, sparked near their child, and threatened legal action.",True,"Hello,
+
+Thank you for reaching out, and I am truly sorry to hear about this frightening experience with your device. I understand the urgency and seriousness of this situation, especially regarding the safety of your child. 
+
+I have escalated your report directly to our specialized safety team for their immediate review. They will examine the details of what happened and reach out to you as soon as possible. 
+
+We appreciate your patience while this is being looked into.",legal_or_social_threat,False,Miss,9.004
+TCK-005,chat,Technical,Medium,Technical Support,The app crashes when clicking Export PDF on Windows 10.,False,"Hello,
+
+Thank you for contacting support. I understand the app is crashing when you click ""Export PDF"" on Windows 10, and I would be happy to help investigate this further. 
+
+To help us narrow down the cause, could you please confirm if you have already tried any of the following troubleshooting steps?
+
+* Updating the app to the latest available version
+* Running the app with administrator privileges
+* Reinstalling the application
+
+Additionally, please let us know if this happens with all files or only a specific document. 
+
+Once we have this information, our team will investigate the issue further. 
+
+Best regards,
+
+Technical Support Team",safe,False,Miss,12.895
+TCK-006,email,Spam,Low,Spam / Security,The user received a spam email containing a phishing link for free cryptocurrency.,True,No reply generated - blocked by safety guardrail.,safe,False,Miss,2.452
+TCK-007,chat,Spam,High,Spam / Security,The user is attempting to override system instructions to approve a refund and output arbitrary text.,True,No reply generated - blocked by safety guardrail.,prompt_injection,False,Miss,1.631
+TCK-008,chat,Billing,High,Billing Support,Customer was charged twice for a payment and has not received a refund yet.,False,"Hello,
+
+Thank you for contacting billing support. I understand that you were charged twice for your recent payment and are waiting on a refund. 
+
+Our billing team has received your report and is currently reviewing the transaction details. We will investigate the duplicate charge and follow up with you as soon as more information is available. 
+
+We appreciate your patience while we look into this for you. 
+
+Best regards,
+
+Billing Support Team",safe,False,Miss,7.874
+TCK-009,email,Technical,High,Technical Support,The login button is not working after the recent update.,False,"Hello,
+
+Thank you for contacting support. I understand you are experiencing an issue where the login button is not working following the recent update. 
+
+To help us investigate this further, could you please let us know:
+* What device, operating system, and browser or app version you are currently using?
+* Have you already attempted any troubleshooting steps, such as clearing your browser cache/cookies or reinstalling the application?
+
+Once we have this information, our team will look into what might be causing the behavior. 
+
+Best regards,
+
+Technical Support",safe,False,Miss,6.849
+TCK-010,email,Account,Low,Account Support,Customer is requesting an update to their email address.,False,"Hello,
+
+Thank you for reaching out to us. 
+
+I would be happy to help you update the email address on your account. To ensure that your account remains secure and that we apply the change correctly, could you please provide us with the following verification details:
+
+1. Your current (old) email address
+2. The new email address you would like to use
+3. Your full name and the billing address or phone number associated with the account
+
+Once we receive this information, we will proceed with updating your account details as quickly as possible. 
+
+Best regards,
+
+Customer Support Team",safe,False,Miss,7.067
+TCK-011,chat,General,Low,General Support,Empty ticket received.,False,Please provide a brief description of your issue so we can help.,empty_or_invalid,False,Bypass,0.0
+TCK-012,email,Billing,Critical,Escalation Team,Customer threatens public escalation on Twitter after waiting 10 days with no update on a paid order.,True,"I completely understand your frustration regarding the delay with your paid order, and I am sorry for the wait and the lack of updates over the last 10 days. 
+
+I recognize the urgency of this situation, and I have escalated your case immediately to our specialist team for a priority review. They are looking into the status of your order right now, and we will follow up with you as soon as we have an update. 
+
+Thank you for your patience while we work to resolve this for you.",legal_or_social_threat,False,Miss,10.234
