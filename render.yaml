@@ -5,9 +5,12 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python app.py
+    healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: PIP_NO_CACHE_DIR
+        value: "1"
       - key: GEMINI_API_KEY
         sync: false
       - key: LANGFUSE_PUBLIC_KEY
