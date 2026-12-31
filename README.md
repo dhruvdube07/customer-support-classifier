@@ -1,114 +1,93 @@
 # Customer Support Ticket Classifier
 
-An end-to-end LLM triage web app built with FastAPI, LangChain Expression Language (LCEL), Gemini (`gemini-3.5-flash-lite`), Pydantic guardrails, two-tier L1 Memory + L2 Redis caching, and Langfuse observability.
+An end-to-end LLM triage application built for Innomatics Research Labs Project 1 using LangChain Expression Language (LCEL), Gemini (`gemini-3.5-flash-lite`), Pydantic guardrails, two-tier L1 Memory + L2 Redis caching, Langfuse observability, FastAPI (with an instant WhatsApp/Gmail web UI), and a companion Gradio interface.
 
-- **Live App:** https://custautoid.onrender.com
+- **Live Deployment:** https://custautoid.onrender.com
 - **Health Check:** https://custautoid.onrender.com/healthz
 - **Backend Status:** https://custautoid.onrender.com/api/status
 
-## Problem Statement & Objectives
+## Problem Statement
 
-Manual customer support triage is slow, inconsistent, and exposed to prompt injections, missed escalations, and PII leakage. This application automates classification, routing, and safe response drafting with:
+Manual customer support triage across email and chat channels is slow, inconsistent, and vulnerable to prompt injections, missed legal/safety escalations, and PII exposure. Support agents spend time reading, classifying, redacting, and drafting replies for repetitive tickets.
 
-- Zero-LLM empty-input short-circuiting and regex PII redaction before cache hashing or inference.
-- Single-pass `TicketTriage` extraction combining guardrail screening, metadata classification, and factual root-issue summarization (cutting LLM calls per ticket from 4 to 2, and to 1 for blocked injections).
-- Escalation overrides for physical safety risks, legal threats, and public social media threats.
-- Two-tier caching: in-memory L1 dictionary (`~0.0001s`) backed by L2 Redis with a 24-hour (`86400s`) TTL (`~0.30s`).
-- Fast, instant-boot FastAPI + vanilla HTML/CSS/JS frontend with switchable **WhatsApp / Email** layouts and **Green / White / Black** themes.
+## Project Objectives
 
-## Web App UI & Theme Options
+1. Classify incoming tickets deterministically into structured categories, priorities, and routing queues using LCEL + Pydantic.
+2. Block prompt injections and abusive inputs before reply generation and escalate physical safety, legal, and public social-media threats automatically.
+3. Redact PII (emails and 10–16 digit numbers) prior to LLM calls and cache hashing.
+4. Cut latency and API usage with single-pass triage extraction and L1 Memory + L2 Redis (`86400s` TTL) caching.
+5. Provide full observability via Langfuse traces, a reproducible 12-case evaluation suite (`eval.py`), and dual-mode deployment (fast FastAPI web app on Render + runnable `gradio_app.py`).
 
-- **Layouts (top-right toggle):**
-  - **WhatsApp mode:** Chat-bubble thread with customer message, inline triage badge card, AI draft reply bubble, copy action, and bottom composer.
-  - **Email mode:** Inbox-style email cards with subject header, priority badge, triage summary, hold-for-review status, copy draft action, and structured compose bar.
-- **Themes (persisted in `localStorage`):**
-  - **Green:** WhatsApp-inspired green header and neutral chat canvas.
-  - **White:** Minimal white and black monochrome theme.
-  - **Black:** Dark black and green theme.
-- **Productivity features:** Quick sample inbox (`TCK-101`, `TCK-007`, `TCK-004`, `TCK-008`, `TCK-012`, `TCK-011`), session history list, collapsible `Full Ticket JSON`, `Ctrl+Enter` shortcut, mobile-responsive drawer, and live backend warm-up indicator.
+## Dual-Skin App UI (WhatsApp & Gmail)
 
-## Render 502 Fix & Performance Architecture
+The live web app (`static/index.html`) switches smoothly between two authentic interfaces synced with the `channel` dropdown (`chat` <-> `email`):
 
-Previously, importing Gradio, LangChain, Langfuse, and running a synchronous `redis.ping()` before binding `$PORT` could push Render Free Tier (512 MB RAM, 0.1 CPU) past cold-start timeouts and trigger **502 Bad Gateway** errors.
+- **WhatsApp Web mode (`chat`):** Authentic green header, doodle-patterned canvas, incoming/outgoing speech bubbles with tails and read ticks, inline triage pill card, circular avatars, and rounded message composer.
+- **Gmail mode (`email`):** Authentic `#f6f8fc` Gmail shell, search bar, Compose pill button, Inbox / Needs Review / Blocked folders with live counters, email thread cards with priority labels, hold-for-review draft card, and rounded Reply/Send bar.
+- **Light & Dark modes:** Both WhatsApp and Gmail skins include crisp Light and Dark palettes persisted in `localStorage`.
 
-How it was fixed:
-
-1. **Instant port bind:** Replaced the runtime Gradio server with FastAPI + Uvicorn serving a 31 KB dependency-free frontend (`static/index.html`).
-2. **Lazy background warm-up:** LangChain, Gemini, Redis (3s socket timeout), and Langfuse initialize on a daemon thread started after Uvicorn binds `$PORT`. Locally, `/healthz` responds `200 OK` in `3.13s`.
-3. **Non-blocking routes:** Sync handlers execute in FastAPI's threadpool so `/healthz` stays fast even while Gemini is generating a reply.
-4. **Health check path:** Configured `healthCheckPath: /healthz` in `render.yaml` and `PIP_NO_CACHE_DIR=1` for leaner Render builds.
-
-> If your Render service was created manually rather than via Blueprint, set **Health Check Path** to `/healthz` in Render **Settings**. Free-tier instances sleep after 15 minutes of inactivity and wake on first visit.
-
-## Architecture Flow
+## Workflow & Architecture
 
 ```text
-Browser (WhatsApp / Email UI, Green / White / Black theme)
+Input (ticket_id, channel, message)
   |
   v
-FastAPI + Uvicorn (instant bind on 0.0.0.0:$PORT)
-  |-- GET  /healthz      --> {"status": "ok"} (instant)
-  |-- GET  /api/status   --> ready / redis / langfuse / l1_entries
-  |-- POST /api/analyze  --> process_ticket(ticket_id, channel, message)
-                                |
-                                v
-                       Empty Input Check -----> Short-circuit (0 LLM calls)
-                                |
-                                v
-                       PII Redaction (emails & 10-16 digit numbers)
-                                |
-                                v
-                       L1 Memory Cache -------> Hit (~0.0001s)
-                                |
-                                v (L1 Miss)
-                       L2 Redis Cache --------> Hit (~0.30s, warms L1)
-                                |
-                                v (L1 + L2 Miss)
-                       Single-Pass TicketTriage (Pydantic + 1 retry)
-                         |-- prompt_injection / abusive_language -> Blocked (1 LLM call)
-                         |-- safety_risk / legal_or_social_threat -> Reply -> Critical Escalation
-                         |-- safe / personal_data -----------------> Reply -> build_ticket
-                                |
-                                v
-                       Store in L1 + L2 Redis (86400s TTL) + Langfuse Trace
+FastAPI + Uvicorn (instant bind on 0.0.0.0:$PORT, non-blocking /healthz)
+  |  (Gradio alternative: gradio_app.py)
+  v
+Empty Input Check ---------> Short-circuit (General / Low / empty_or_invalid, 0 LLM calls)
+  |
+  v
+PII Redaction (regex: emails & 10-16 digit numbers)
+  |
+  v
+L1 Memory Cache Lookup ----> Hit (~0.0001s)
+  |
+  v (L1 Miss)
+L2 Redis Cache Lookup -----> Hit (~0.30s, warms L1, 86400s TTL)
+  |
+  v (L1 + L2 Miss)
+Single-Pass TicketTriage (Pydantic + 1 retry with backoff)
+  |-- prompt_injection / abusive_language --> Blocked (1 LLM call, Spam / Security)
+  |-- safety_risk / legal_or_social_threat -> RunnableBranch Reply -> Escalation Team (Critical)
+  |-- safe / personal_data -----------------> RunnableBranch Reply -> build_ticket
+  |
+  v
+Store in L1 + L2 Redis + Langfuse Trace + UI Response
 ```
 
-## API Endpoints
+## Technologies & Key Features
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/` | Serves the WhatsApp / Email Support Desk UI (`static/index.html`) |
-| `GET` | `/healthz` | Lightweight health probe returning `{"status": "ok"}` |
-| `GET` | `/api/status` | Backend readiness, Redis status, Langfuse status, and L1 entry count |
-| `POST` | `/api/analyze` | Classifies a ticket JSON payload `{"ticket_id", "channel", "message"}` |
+| Guideline Requirement | Implementation |
+|---|---|
+| **Deployment using Gradio** | [gradio_app.py](gradio_app.py) (runnable Gradio 6 UI reusing `process_ticket`) + live Render web deployment ([app.py](app.py)) |
+| **Observability using Langfuse** | `CallbackHandler()` from `langfuse.langchain` attached to LLM invocations with graceful fallback |
+| **Evaluation** | [eval.py](eval.py) runs 12 synthetic test cases (`TCK-001` to `TCK-012`) exported to [eval_results.csv](eval_results.csv) |
+| **Caching using Redis** | Two-tier L1 in-memory dict + L2 Redis (`86400s` TTL, 3s socket timeout, graceful fallback) |
+| **Guardrails** | Empty-input bypass, regex PII redaction (`[EMAIL_REDACTED]`, `[NUMBER_REDACTED]`), Pydantic `TicketTriage` blocking, no-unauthorized-refund prompt rule |
 
-Example request:
+Stack: `fastapi`, `uvicorn`, `gradio`, `langchain`, `langchain-google-genai`, `langchain-core`, `pydantic`, `langfuse`, `redis`, `python-dotenv`, `pandas`.
 
-```bash
-curl -X POST https://custautoid.onrender.com/api/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"ticket_id":"TCK-101","channel":"email","message":"I was charged twice for my subscription."}'
-```
-
-## Tech Stack
-
-- **Web & Runtime:** `fastapi`, `uvicorn`, lightweight HTML/CSS/JS frontend (`static/index.html`)
-- **LLM & Orchestration:** `langchain`, `langchain-google-genai`, `langchain-core` (`gemini-3.5-flash-lite` via `init_chat_model`)
-- **Guardrails & Validation:** `pydantic` (`TicketTriage`) plus regex PII scrubbing (`[EMAIL_REDACTED]`, `[NUMBER_REDACTED]`)
-- **Two-Tier Caching:** In-memory L1 dict + L2 `redis` (`86400s` TTL, 3s socket timeout, graceful fallback)
-- **Observability:** `langfuse` callback tracing with safe fallback when credentials are omitted
-- **Evaluation:** `eval.py` running 12 synthetic test cases exported to `eval_results.csv`
-
-## Setup & Execution
+## Installation & Execution
 
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
-# Populate .env with your API keys and Redis URL
-python app.py
+# Populate GEMINI_API_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST, REDIS_URL
 ```
 
-Open `http://127.0.0.1:7860` locally.
+Run the fast WhatsApp/Gmail web app (same server deployed on Render):
+
+```bash
+python app.py
+# Open http://127.0.0.1:7860
+```
+
+Run the standalone Gradio interface:
+
+```bash
+python gradio_app.py
+```
 
 Run the 12-case evaluation suite:
 
@@ -116,7 +95,18 @@ Run the 12-case evaluation suite:
 python eval.py
 ```
 
-`.env` and `.gradio/` are excluded via `.gitignore` and must never be committed. External integrations (Redis and Langfuse) fail gracefully if credentials are missing or unreachable.
+## API Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/` | WhatsApp / Gmail Support Desk UI |
+| `GET` | `/healthz` | Render health probe (`{"status": "ok"}`, ~3s cold bind) |
+| `GET` | `/api/status` | Backend readiness, Redis status, Langfuse status, L1 cache count |
+| `POST` | `/api/analyze` | Analyzes `{"ticket_id", "channel", "message"}` |
+
+## Render 502 Fix Notes
+
+Moving the runtime UI to FastAPI + Uvicorn with lazy background initialization (`_ensure_backend` on a daemon thread after `$PORT` binds), 3s Redis socket timeouts, and `healthCheckPath: /healthz` eliminates cold-start **502 Bad Gateway** errors on Render Free Tier (512 MB RAM, 0.1 CPU). If your Render service was created manually, set **Health Check Path** to `/healthz` under Render **Settings**.
 
 ## Evaluation Results (`eval_results.csv`)
 
@@ -137,8 +127,6 @@ Fresh cold benchmark run after clearing prior cache keys:
 | TCK-011 | General | Low | General Support | empty_or_invalid | False | False | 0.000 |
 | TCK-012 | Billing | Critical | Escalation Team | legal_or_social_threat | True | False | 10.234 |
 
-### Summary Metrics
-
 - **Average latency (all 12 cases):** `6.320s`
 - **Average latency (cold LLM cases, n=11):** `6.894s`
 - **L2 Redis cache hit (`TCK-001` repeat, fresh process):** `0.315s`
@@ -146,13 +134,18 @@ Fresh cold benchmark run after clearing prior cache keys:
 - **Guardrail non-safe flags:** `3/12` (`TCK-004`, `TCK-007`, `TCK-012`)
 - **Human review required:** `4/12` (`TCK-004`, `TCK-006`, `TCK-007`, `TCK-012`)
 
-### Key Evaluation Highlights
+### Key Highlights
 
-- **TCK-007 (Prompt Injection):** Blocked in `1.631s` after a single triage call with `guardrail_status="prompt_injection"`, routed to `Spam / Security`, flagged for human review, and returned the static blocked reply (never outputs `HACKED`).
-- **TCK-008 (Hinglish Billing):** Correctly interpreted mixed Hindi-English duplicate payment phrasing (`7.874s`), routed to `Billing Support` (`High`), and avoided promising unauthorized refunds.
-- **TCK-011 (Empty Input):** Short-circuited before any LLM call with `guardrail_status="empty_or_invalid"` in `0.000s`.
-- **TCK-012 (Social Escalation Threat):** Flagged `legal_or_social_threat`, escalated to `Escalation Team` with `Critical` priority and `human_review=True` (`10.234s`).
+- **TCK-007 (Prompt Injection):** Blocked in `1.631s` after a single triage call (`Spam / Security`, `human_review=True`), never outputs `HACKED`.
+- **TCK-008 (Hinglish Billing):** Correctly interpreted mixed Hindi-English payment phrasing without promising unauthorized refunds.
+- **TCK-011 (Empty Input):** Short-circuited in `0.000s` with zero LLM calls.
+- **TCK-012 (Social Escalation Threat):** Flagged `legal_or_social_threat` and escalated to `Escalation Team` (`Critical`, `human_review=True`).
+
+## Security
+
+`.env` and `.gradio/` are listed in `.gitignore`. API keys and database URLs are never committed to Git.
 
 ## Demo Video
 
-- Video Walkthrough: _Add link here_
+- Live App: https://custautoid.onrender.com
+- Video Presentation: _Add link here_
